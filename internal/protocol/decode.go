@@ -272,7 +272,10 @@ type RowField struct {
 	TypeModifier    int32
 	FormatCode      int16
 }
-type RowDescription struct{ Fields []RowField }
+
+type RowDescription struct{
+	Fields []RowField
+}
 
 func DecodeRowDescription(payload []byte) (RowDescription, error) {
 	d := NewDecoder(payload)
@@ -319,7 +322,9 @@ type DataValue struct {
 	Null  bool
 	Bytes []byte
 }
-type DataRow struct{ Values []DataValue }
+type DataRow struct{
+	Values []DataValue
+}
 
 func DecodeDataRow(payload []byte) (DataRow, error) {
 	d := NewDecoder(payload)

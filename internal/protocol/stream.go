@@ -12,6 +12,7 @@ const (
 	FramingRegular
 	FramingNegotiation
 	FramingOpaque
+	FramingPaused
 )
 
 type StreamPacketKind uint8
@@ -31,8 +32,8 @@ type StreamPacket struct {
 	Raw                 []byte
 }
 
-// StreamParser incrementally reassembles frames from arbitrary TCP chunks.
-// A parser instance belongs to exactly one byte-stream direction.
+// StreamParserreassembles frames from TCP chunks.
+// A parser instance belongs to exactly one direction.
 // Not safe for concurrent use.
 type StreamParser struct {
 	direction Direction
@@ -51,7 +52,7 @@ func (p *StreamParser) SetMode(mode FramingMode) {
 	p.mode = mode
 }
 
-// Feed appends data and returns exactly one frame currently available.
+// Feed appends data and returns exactly one frame.
 // Incomplete trailing bytes remain buffered.
 func (p *StreamParser) Feed(data []byte) (*StreamPacket, error) {
 	if p.direction != FrontendToBackend && p.direction != BackendToFrontend {
@@ -162,6 +163,9 @@ func (p *StreamParser) Feed(data []byte) (*StreamPacket, error) {
 			packet := StreamPacket{Kind: StreamOpaqueBytes, Raw: raw}
 			p.buffer = p.buffer[:0]
 			return &packet, nil
+
+		case FramingPaused:
+			return nil, nil
 
 		default:
 			return nil, fmt.Errorf("protocol: unknown framing mode %d", p.mode)
