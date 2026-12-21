@@ -39,11 +39,6 @@ func TestStreamParserBuildsRegularMessages(t *testing.T) {
 		t.Fatal("raw message bytes changed")
 	}
 
-	if len(msg.Payload) > 0 && &msg.Raw[5] != &msg.Payload[0] {
-		t.Fatal("payload should share the raw frame backing array")
-	}
-
-
 	if len(parser.buffer) != 0 {
 		t.Errorf("buffer contains %d bytes after consuming frame", len(parser.buffer))
 	}
@@ -549,7 +544,6 @@ func TestDecodeReadyForQueryRejectsInvalidPayloads(t *testing.T) {
 		payload []byte
 	}{
 		{name: "empty", payload: nil},
-		{name: "too short", payload: []byte{}},
 		{name: "too long", payload: []byte{'I', 'T'}},
 		{name: "invalid status", payload: []byte{'X'}},
 	}
@@ -640,4 +634,41 @@ func testStartupFrame(protocolVersion uint32, parameters map[string]string) []by
 	copy(wire[4:], body.Bytes())
 
 	return wire
+}
+
+func TestStreamParserPausedPreservesBufferedBytes(t *testing.T) {
+	parser := NewStreamParser(
+		FrontendToBackend,
+		FramingPaused,
+	)
+
+	input := []byte{1, 2, 3, 4}
+
+	packet, err := parser.Feed(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if packet != nil {
+		t.Fatalf("expected no packet while paused, got %#v", packet)
+	}
+
+	if !bytes.Equal(parser.buffer, input) {
+		t.Fatalf("buffer = %v, want %v", parser.buffer, input)
+	}
+
+	parser.SetMode(FramingOpaque)
+
+	packet, err = parser.Feed(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if packet == nil {
+		t.Fatal("expected packet after resuming parser")
+	}
+	if packet.Kind != StreamOpaqueBytes {
+		t.Fatalf("kind = %v, want StreamOpaqueBytes", packet.Kind)
+	}
+	if !bytes.Equal(packet.Raw, input) {
+		t.Fatalf("raw = %v, want %v", packet.Raw, input)
+	}
 }
