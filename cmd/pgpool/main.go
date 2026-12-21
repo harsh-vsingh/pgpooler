@@ -3,7 +3,6 @@ package main
 
 import (
     "context"
-    "errors"
     "log"
     "net"
     "os"
@@ -11,7 +10,7 @@ import (
     "sync"
     "syscall"
 
-    "github.com/harsh-vsingh/pgpooler/internal/proxy"
+    "github.com/harsh-vsingh/pgpooler/internal/network"
 )
 
 const (
@@ -27,7 +26,6 @@ func main() {
     )
     defer stop()
 
-    p := proxy.New(backendAddr)
 
     listener, err := net.Listen("tcp", listenAddr)
     if err != nil {
@@ -44,32 +42,19 @@ func main() {
 
     var wg sync.WaitGroup
 
+    p := network.NewProxy(backendAddr)
+
     for {
         client, err := listener.Accept()
         if err != nil {
-            if ctx.Err() != nil {
-                break
-            }
-
-            if errors.Is(err, net.ErrClosed) {
-                break
-            }
-
-            log.Printf("Accept error: %v", err)
-            continue
+            break
         }
 
-        wg.Add(1)
-
-        go func() {
-            defer wg.Done()
-
-            if err := p.Handle(ctx, client); err != nil &&
-                !errors.Is(err, context.Canceled) &&
-                !errors.Is(err, net.ErrClosed) {
-                log.Printf("Connection error: %v", err)
+        go func(client net.Conn) {
+            if err := p.Handle(ctx, client); err != nil {
+                log.Printf("connection error: %v", err)
             }
-        }()
+        }(client)
     }
 
     log.Println("Stopping listener; waiting for active connections")
