@@ -73,12 +73,12 @@ type ProtocolEvent struct {
 }
 
 type ProtocolSnapshot struct {
-    StartupComplete bool
-    Authenticated   bool
-    ReadyForQuery   bool
-    Opaque          bool
-    Closing         bool
+	StartupComplete bool
+	Authenticated   bool
+	ReadyForQuery   bool
+	Opaque          bool
+	Closing         bool
 
-    TransactionStatus    byte
-    HasTransactionStatus bool
+	TransactionStatus    byte
+	HasTransactionStatus bool
 }

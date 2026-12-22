@@ -48,7 +48,7 @@ func (d *Decoder) Uint16() (uint16, error) {
 }
 
 func (d *Decoder) Int16() (int16, error) {
-	v, err := d.Uint16();
+	v, err := d.Uint16()
 	if err != nil {
 		return 0, err
 	}
@@ -64,7 +64,7 @@ func (d *Decoder) Uint32() (uint32, error) {
 }
 
 func (d *Decoder) Int32() (int32, error) {
-	v, err := d.Uint32();
+	v, err := d.Uint32()
 	if err != nil {
 		return 0, err
 	}
@@ -89,7 +89,7 @@ func requireDone(d *Decoder) error {
 	return nil
 }
 
-type Query struct{
+type Query struct {
 	SQL string
 }
 
@@ -141,7 +141,7 @@ func DecodeParse(payload []byte) (Parse, error) {
 	return Parse{Statement: statement, Query: query, ParameterTypeOIDs: oids}, nil
 }
 
-type ReadyForQuery struct{
+type ReadyForQuery struct {
 	TxStatus byte
 }
 
@@ -155,7 +155,7 @@ func DecodeReadyForQuery(payload []byte) (ReadyForQuery, error) {
 	return ReadyForQuery{TxStatus: payload[0]}, nil
 }
 
-type CommandComplete struct{
+type CommandComplete struct {
 	Tag string
 }
 
@@ -171,8 +171,8 @@ func DecodeCommandComplete(payload []byte) (CommandComplete, error) {
 	return CommandComplete{Tag: tag}, nil
 }
 
-type ParameterStatus struct{
-	Name, 
+type ParameterStatus struct {
+	Name,
 	Value string
 }
 
@@ -236,7 +236,7 @@ type ErrorField struct {
 	Value string
 }
 
-type ErrorResponse struct{
+type ErrorResponse struct {
 	Fields []ErrorField
 }
 
@@ -273,7 +273,7 @@ type RowField struct {
 	FormatCode      int16
 }
 
-type RowDescription struct{
+type RowDescription struct {
 	Fields []RowField
 }
 
@@ -322,7 +322,7 @@ type DataValue struct {
 	Null  bool
 	Bytes []byte
 }
-type DataRow struct{
+type DataRow struct {
 	Values []DataValue
 }
 

@@ -1,6 +1,5 @@
 package protocol
 
-
 // Message direction
 type Direction uint8
 
@@ -19,7 +18,6 @@ func (d Direction) String() string {
 		return "unknown"
 	}
 }
-
 
 // Message and packet structures
 type Message struct {
@@ -63,16 +61,13 @@ type StartupPacket struct {
 	Raw     []byte
 }
 
-
 // Configs
 const (
-	MaxMessageLength  uint32 = 64 << 20 // 64 MiB
-	MaxStartupLength  uint32 = 1 << 20  // 1 MiB
-	MaxBufferSize      uint32 = 512 << 20  // 512 MiB
+	MaxMessageLength         uint32 = 64 << 20  // 64 MiB
+	MaxStartupLength         uint32 = 1 << 20   // 1 MiB
+	MaxBufferSize            uint32 = 512 << 20 // 512 MiB
 	MaxCancelSecretKeyLength        = 256
-
 )
-
 
 // Protocol version numbers.
 const (
@@ -82,7 +77,6 @@ const (
 
 // Request codes
 const (
-
 	SSLRequestCode    uint32 = 80877103
 	CancelRequestCode uint32 = 80877102
 	GSSENCRequestCode uint32 = 80877104

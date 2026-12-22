@@ -3,13 +3,13 @@ package protocol
 import "fmt"
 
 type stateMachine struct {
-    state ProtocolState
+	state ProtocolState
 
-    startupComplete bool
-    authenticated   bool
+	startupComplete bool
+	authenticated   bool
 
-    transactionStatus    byte
-    hasTransactionStatus bool
+	transactionStatus    byte
+	hasTransactionStatus bool
 }
 
 func newStateMachine() *stateMachine {
@@ -19,23 +19,23 @@ func newStateMachine() *stateMachine {
 }
 
 func (sm *stateMachine) Snapshot() ProtocolSnapshot {
-    return ProtocolSnapshot{
-        StartupComplete: sm.startupComplete,
-        Authenticated:   sm.authenticated,
-        ReadyForQuery:   sm.state == StateReady,
-        Opaque:          sm.state == StateOpaque,
-        Closing:         sm.state == StateClosing,
+	return ProtocolSnapshot{
+		StartupComplete: sm.startupComplete,
+		Authenticated:   sm.authenticated,
+		ReadyForQuery:   sm.state == StateReady,
+		Opaque:          sm.state == StateOpaque,
+		Closing:         sm.state == StateClosing,
 
-        TransactionStatus:    sm.transactionStatus,
-        HasTransactionStatus: sm.hasTransactionStatus,
-    }
+		TransactionStatus:    sm.transactionStatus,
+		HasTransactionStatus: sm.hasTransactionStatus,
+	}
 }
 
 func (sm *stateMachine) markReady(ready ReadyForQuery) {
-    sm.state = StateReady
-    sm.authenticated = true
-    sm.transactionStatus = ready.TxStatus
-    sm.hasTransactionStatus = true
+	sm.state = StateReady
+	sm.authenticated = true
+	sm.transactionStatus = ready.TxStatus
+	sm.hasTransactionStatus = true
 }
 
 func (sm *stateMachine) State() ProtocolState {
@@ -92,65 +92,65 @@ func (sm *stateMachine) Process(
 }
 
 func (sm *stateMachine) processStartup(
-    direction Direction,
-    packet *StreamPacket,
-    event ProtocolEvent,
+	direction Direction,
+	packet *StreamPacket,
+	event ProtocolEvent,
 ) (ProtocolEvent, error) {
-    if direction != FrontendToBackend {
-        return event, sm.unexpected("startup packet from backend")
-    }
+	if direction != FrontendToBackend {
+		return event, sm.unexpected("startup packet from backend")
+	}
 
-    if sm.state != StateAwaitStartup {
-        return event, sm.unexpected("startup packet")
-    }
+	if sm.state != StateAwaitStartup {
+		return event, sm.unexpected("startup packet")
+	}
 
-    if packet.Startup == nil {
-        return event, sm.unexpected("missing startup packet")
-    }
+	if packet.Startup == nil {
+		return event, sm.unexpected("missing startup packet")
+	}
 
-    startup := packet.Startup
+	startup := packet.Startup
 
-    switch startup.Kind {
-    case StartupPacketMessage:
-        if startup.Message == nil || startup.Request != nil {
-            return event, sm.unexpected(
-                "invalid startup message contents",
-            )
-        }
+	switch startup.Kind {
+	case StartupPacketMessage:
+		if startup.Message == nil || startup.Request != nil {
+			return event, sm.unexpected(
+				"invalid startup message contents",
+			)
+		}
 
-    case StartupPacketSSLRequest,
-        StartupPacketGSSENCRequest,
-        StartupPacketCancelRequest:
+	case StartupPacketSSLRequest,
+		StartupPacketGSSENCRequest,
+		StartupPacketCancelRequest:
 
-        if startup.Request == nil || startup.Message != nil {
-            return event, sm.unexpected(
-                "invalid startup request contents",
-            )
-        }
+		if startup.Request == nil || startup.Message != nil {
+			return event, sm.unexpected(
+				"invalid startup request contents",
+			)
+		}
 
-    default:
-        return event, sm.unexpected("unknown startup packet kind")
-    }
+	default:
+		return event, sm.unexpected("unknown startup packet kind")
+	}
 
-    event.Kind = EventStartupReceived
-    event.Startup = startup
+	event.Kind = EventStartupReceived
+	event.Startup = startup
 
-    switch startup.Kind {
-    case StartupPacketSSLRequest,
-        StartupPacketGSSENCRequest:
-        sm.state = StateAwaitNegotiation
+	switch startup.Kind {
+	case StartupPacketSSLRequest,
+		StartupPacketGSSENCRequest:
+		sm.state = StateAwaitNegotiation
 
-    case StartupPacketMessage:
-        sm.startupComplete = true
-        sm.state = StateAuthenticating
+	case StartupPacketMessage:
+		sm.startupComplete = true
+		sm.state = StateAuthenticating
 
-    case StartupPacketCancelRequest:
-        sm.state = StateClosing
-        event.Kind = EventConnectionClosing
-    }
+	case StartupPacketCancelRequest:
+		sm.state = StateClosing
+		event.Kind = EventConnectionClosing
+	}
 
-    event.State = sm.state
-    return event, nil
+	event.State = sm.state
+	return event, nil
 }
 
 func (sm *stateMachine) processNegotiation(
@@ -425,11 +425,11 @@ func (sm *stateMachine) processProcessing(
 }
 
 func (sm *stateMachine) processCopy(
-    direction Direction,
-    msg *Message,
-    event ProtocolEvent,
+	direction Direction,
+	msg *Message,
+	event ProtocolEvent,
 ) (ProtocolEvent, error) {
-    switch direction {
+	switch direction {
 	case BackendToFrontend:
 		if msg.Type == BackendReadyForQuery {
 			ready, err := DecodeReadyForQuery(msg.Payload)
@@ -446,108 +446,106 @@ func (sm *stateMachine) processCopy(
 			return event, nil
 		}
 
-        switch sm.state {
-        case StateCopyIn:
-            switch msg.Type {
-            case BackendCommandComplete,
-                BackendErrorResponse,
-                BackendNoticeResponse,
-                BackendParameterStatus:
+		switch sm.state {
+		case StateCopyIn:
+			switch msg.Type {
+			case BackendCommandComplete,
+				BackendErrorResponse,
+				BackendNoticeResponse,
+				BackendParameterStatus:
 
-            default:
-                return event, sm.unexpected(
-                    "backend message during COPY IN",
-                )
-            }
+			default:
+				return event, sm.unexpected(
+					"backend message during COPY IN",
+				)
+			}
 
-        case StateCopyOut:
-            switch msg.Type {
-            case BackendCopyData,
-                BackendCopyDone,
-                BackendCommandComplete,
-                BackendErrorResponse,
-                BackendNoticeResponse,
-                BackendParameterStatus:
+		case StateCopyOut:
+			switch msg.Type {
+			case BackendCopyData,
+				BackendCopyDone,
+				BackendCommandComplete,
+				BackendErrorResponse,
+				BackendNoticeResponse,
+				BackendParameterStatus:
 
-            default:
-                return event, sm.unexpected(
-                    "backend message during COPY OUT",
-                )
-            }
+			default:
+				return event, sm.unexpected(
+					"backend message during COPY OUT",
+				)
+			}
 
-        case StateCopyBoth:
-            switch msg.Type {
-            case BackendCopyData,
-                BackendCopyDone,
-                BackendCommandComplete,
-                BackendErrorResponse,
-                BackendNoticeResponse,
-                BackendParameterStatus:
+		case StateCopyBoth:
+			switch msg.Type {
+			case BackendCopyData,
+				BackendCopyDone,
+				BackendCommandComplete,
+				BackendErrorResponse,
+				BackendNoticeResponse,
+				BackendParameterStatus:
 
-		
+			default:
+				return event, sm.unexpected(
+					"backend message during COPY BOTH",
+				)
+			}
 
-            default:
-                return event, sm.unexpected(
-                    "backend message during COPY BOTH",
-                )
-            }
-		
 		default:
 			return event, sm.unexpected("backend message during COPY")
-        }
+		}
 
-        if err := validateBackendPayload(msg); err != nil {
-            return event, err
-        }
+		if err := validateBackendPayload(msg); err != nil {
+			return event, err
+		}
 
-    case FrontendToBackend:
-        switch sm.state {
-        case StateCopyIn:
-            switch msg.Type {
-            case FrontendCopyData,
-                FrontendCopyDone,
-                FrontendCopyFail,
-                FrontendTerminate:
-            default:
-                return event, sm.unexpected(
-                    "frontend message during COPY IN",
-                )
-            }
+	case FrontendToBackend:
+		switch sm.state {
+		case StateCopyIn:
+			switch msg.Type {
+			case FrontendCopyData,
+				FrontendCopyDone,
+				FrontendCopyFail,
+				FrontendTerminate:
+			default:
+				return event, sm.unexpected(
+					"frontend message during COPY IN",
+				)
+			}
 
-        case StateCopyOut:
-            if msg.Type != FrontendTerminate {
-                return event, sm.unexpected(
-                    "frontend message during COPY OUT",
-                )
-            }
+		case StateCopyOut:
+			if msg.Type != FrontendTerminate {
+				return event, sm.unexpected(
+					"frontend message during COPY OUT",
+				)
+			}
 
-        case StateCopyBoth:
-            switch msg.Type {
-            case FrontendCopyData,
-                FrontendCopyDone,
-                FrontendCopyFail,
-                FrontendTerminate:
-            default:
-                return event, sm.unexpected(
-                    "frontend message during COPY BOTH",
-                )
-            }
-        }
+		case StateCopyBoth:
+			switch msg.Type {
+			case FrontendCopyData,
+				FrontendCopyDone,
+				FrontendCopyFail,
+				FrontendTerminate:
+			default:
+				return event, sm.unexpected(
+					"frontend message during COPY BOTH",
+				)
+			}
+		}
 
-        if msg.Type == FrontendTerminate {
-            sm.state = StateClosing
-            event.Kind = EventConnectionClosing
-            event.State = sm.state
-            return event, nil
-        }
+		if msg.Type == FrontendTerminate {
+			sm.state = StateClosing
+			event.Kind = EventConnectionClosing
+			event.State = sm.state
+			return event, nil
+		}
 
-    default:
-        return event, ErrInvalidDirection
-    }
+	default:
+		return event, ErrInvalidDirection
+	}
 
-    event.Kind = EventMessage
-    event.State = sm.state
-    return event, nil
+	event.Kind = EventMessage
+	event.State = sm.state
+	return event, nil
 }
 
 func isBackendProcessingMessage(messageType byte) bool {
