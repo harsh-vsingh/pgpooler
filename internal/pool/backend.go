@@ -2,44 +2,35 @@ package pool
 
 import (
 	"net"
-	"sync/atomic"
+	"time"
 )
 
-type BackendID uint64
-
-type BackendState uint32
-
-const (
-	BackendNew BackendState = iota
-	BackendIdle
-	BackendInUse
-	BackendUnhealthy
-	BackendClosed
-)
-
-type Backend struct {
-	id    BackendID
-	conn  net.Conn
-	state atomic.Uint32
+type backend struct {
+	id        uint64
+	conn      net.Conn
+	state     backendState // protected by Manager.mu
+	createdAt time.Time
+	lastUsed  time.Time
 }
 
-func newBackend(id BackendID, conn net.Conn) *Backend {
-	backend := &Backend{
-		id:   id,
-		conn: conn,
+func newBackend(id uint64, conn net.Conn, now time.Time) *backend {
+	return &backend{
+		id:        id,
+		conn:      conn,
+		state:     backendNew,
+		createdAt: now,
+		lastUsed:  now,
 	}
-	backend.state.Store(uint32(BackendNew))
-	return backend
 }
 
-func (b *Backend) ID() BackendID {
-	return b.id
+func (b *backend) lifetimeExpired(now time.Time, cfg Config) bool {
+	return cfg.MaxLifetime > 0 && now.Sub(b.createdAt) >= cfg.MaxLifetime
 }
 
-func (b *Backend) Conn() net.Conn {
-	return b.conn
-}
-
-func (b *Backend) State() BackendState {
-	return BackendState(b.state.Load())
+// expired is used only for idle backends.
+func (b *backend) expired(now time.Time, cfg Config) bool {
+	if b.lifetimeExpired(now, cfg) {
+		return true
+	}
+	return cfg.IdleTimeout > 0 && now.Sub(b.lastUsed) >= cfg.IdleTimeout
 }

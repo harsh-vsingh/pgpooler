@@ -4,37 +4,34 @@ import (
 	"net"
 	"sync"
 
+	"github.com/harsh-vsingh/pgpooler/internal/pool"
 	"github.com/harsh-vsingh/pgpooler/internal/protocol"
 )
 
+// Connection owns the client socket and one backend lease. It never closes a
+// reusable backend directly; the lease decides whether it is released/discarded.
 type Connection struct {
 	client   net.Conn
-	backend  net.Conn
+	lease    *pool.Lease
 	protocol *protocol.ProtocolConnection
 
-	closeOnce sync.Once
-	closeErr  error
+	clientCloseOnce sync.Once
 }
 
-func NewConnection(client, backend net.Conn) *Connection {
+func NewConnection(client net.Conn, lease *pool.Lease) *Connection {
 	return &Connection{
 		client:   client,
-		backend:  backend,
+		lease:    lease,
 		protocol: protocol.NewProtocolConnection(),
 	}
 }
 
-func (c *Connection) Close() error {
-	c.closeOnce.Do(func() {
-		err1 := c.client.Close()
-		err2 := c.backend.Close()
+func (c *Connection) Snapshot() protocol.ProtocolSnapshot {
+	return c.protocol.Snapshot()
+}
 
-		if err1 != nil {
-			c.closeErr = err1
-		} else {
-			c.closeErr = err2
-		}
-	})
-
-	return c.closeErr
+func (c *Connection) closeClient() error {
+	var err error
+	c.clientCloseOnce.Do(func() { err = c.client.Close() })
+	return err
 }

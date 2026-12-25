@@ -2,52 +2,61 @@ package pool
 
 import "fmt"
 
-func transitionBackend(
-	backend *Backend,
-	next BackendState,
-) error {
-	if backend == nil {
+type backendState uint8
+
+const (
+	backendNew backendState = iota
+	backendIdle
+	backendInUse
+	backendResetting
+	backendUnhealthy
+	backendClosed
+)
+
+func (s backendState) String() string {
+	switch s {
+	case backendNew:
+		return "new"
+	case backendIdle:
+		return "idle"
+	case backendInUse:
+		return "in-use"
+	case backendResetting:
+		return "resetting"
+	case backendUnhealthy:
+		return "unhealthy"
+	case backendClosed:
+		return "closed"
+	default:
+		return fmt.Sprintf("unknown(%d)", s)
+	}
+}
+
+// All transitions are performed while Manager.mu is held.
+func transitionBackend(b *backend, next backendState) error {
+	if b == nil {
 		return fmt.Errorf("pool: nil backend")
 	}
-
-	for {
-		current := backend.State()
-
-		valid := false
-
-		switch current {
-		case BackendNew:
-			valid = next == BackendIdle ||
-				next == BackendUnhealthy ||
-				next == BackendClosed
-
-		case BackendIdle:
-			valid = next == BackendInUse ||
-				next == BackendUnhealthy ||
-				next == BackendClosed
-
-		case BackendInUse:
-			valid = next == BackendIdle ||
-				next == BackendUnhealthy ||
-				next == BackendClosed
-
-		case BackendUnhealthy:
-			valid = next == BackendClosed
-		}
-
-		if !valid {
-			return fmt.Errorf(
-				"pool: invalid backend transition %d -> %d",
-				current,
-				next,
-			)
-		}
-
-		if backend.state.CompareAndSwap(
-			uint32(current),
-			uint32(next),
-		) {
-			return nil
-		}
+	if b.state == next {
+		return nil
 	}
+
+	valid := false
+	switch b.state {
+	case backendNew:
+		valid = next == backendInUse || next == backendUnhealthy || next == backendClosed
+	case backendIdle:
+		valid = next == backendInUse || next == backendUnhealthy || next == backendClosed
+	case backendInUse:
+		valid = next == backendResetting || next == backendUnhealthy || next == backendClosed
+	case backendResetting:
+		valid = next == backendIdle || next == backendUnhealthy || next == backendClosed
+	case backendUnhealthy:
+		valid = next == backendClosed
+	}
+	if !valid {
+		return fmt.Errorf("pool: invalid backend transition %s -> %s", b.state, next)
+	}
+	b.state = next
+	return nil
 }

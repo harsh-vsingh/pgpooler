@@ -4,31 +4,46 @@ import (
 	"context"
 	"fmt"
 	"net"
+
+	"github.com/harsh-vsingh/pgpooler/internal/pool"
 )
 
 type Proxy struct {
-	backendAddr string
-	dialer      net.Dialer
+	pool *pool.Manager
 }
 
-func NewProxy(backendAddr string) *Proxy {
-	return &Proxy{
-		backendAddr: backendAddr,
-		dialer:      net.Dialer{},
+func NewProxy(manager *pool.Manager) (*Proxy, error) {
+	if manager == nil {
+		return nil, fmt.Errorf("network: nil pool manager")
 	}
+	return &Proxy{pool: manager}, nil
 }
 
+// Handle acquires one backend lease and runs the transparent protocol proxy.
+// The backend is deliberately discarded after this client session: this
+// version forwards the client's startup/authentication exchange to PostgreSQL,
+// so the backend remains authenticated as that client and cannot safely be
+// handed to another client yet. Reuse is enabled after frontend/backend auth
+// separation is implemented in the session-pooling phase.
 func (p *Proxy) Handle(ctx context.Context, client net.Conn) error {
-	backend, err := p.dialer.DialContext(
-		ctx,
-		"tcp",
-		p.backendAddr,
-	)
+	if client == nil {
+		return fmt.Errorf("network: nil client connection")
+	}
+	defer client.Close()
+
+	lease, err := p.pool.Acquire(ctx)
 	if err != nil {
-		_ = client.Close()
-		return fmt.Errorf("connect to backend: %w", err)
+		return fmt.Errorf("acquire backend: %w", err)
 	}
 
-	conn := NewConnection(client, backend)
-	return conn.Run(ctx)
+	conn := NewConnection(client, lease)
+	if err := conn.Run(ctx); err != nil {
+		// Run discards the lease on forwarding, protocol or context errors.
+		return err
+	}
+
+	if err := lease.Discard(); err != nil {
+		return fmt.Errorf("discard session backend: %w", err)
+	}
+	return nil
 }
